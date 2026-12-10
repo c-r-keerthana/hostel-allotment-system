@@ -15,8 +15,8 @@ function getStudent(row) {
 }
 
 export default function ManageResidentsPage() {
-  const { user } = useAuth();
-  const isAdmin = user?.user_metadata?.role === 'admin';
+  const { userRole } = useAuth();
+  const isAdmin = userRole === 'admin';
   const qc = useQueryClient();
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [filterYear, setFilterYear] = useState('');
@@ -124,6 +124,7 @@ export default function ManageResidentsPage() {
         <div className="text-center py-16 text-on-surface-variant text-sm">No active residents found for the selected filters.</div>
       ) : (
         <div className="bg-surface-container-lowest border border-outline-variant/10 rounded-md overflow-hidden shadow-ambient">
+          <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-surface-container border-b border-outline-variant/10">
               <tr>
@@ -159,6 +160,7 @@ export default function ManageResidentsPage() {
               })}
             </tbody>
           </table>
+          </div>
         </div>
       )}
     </div>

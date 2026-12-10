@@ -40,7 +40,7 @@ export default function WardenDashboard() {
           </div>
           <p className="font-serif text-2xl font-bold text-primary mb-2">Run Allotment</p>
           <p className="text-sm text-on-surface-variant mb-6 px-4 leading-relaxed">Assign available rooms to eligible students based on their merit score for the current academic year.</p>
-          <a href="/warden/allotment" className="btn-primary w-full py-3">Run Engine</a>
+          <Link to="/warden/allotment" className="btn-primary w-full py-3">Run Engine</Link>
         </div>
         
         <div className="bg-surface-container-lowest rounded-md shadow-ambient border border-outline-variant/10 p-8 flex flex-col items-center text-center hover:border-outline-variant/30 transition-colors">

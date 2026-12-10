@@ -3,6 +3,7 @@ import { Users, Plus, Loader2, Pencil, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { adminService } from '../../services/adminService';
 import Modal from '../../components/Modal';
+import { getFriendlyErrorMessage } from '../../utils/errorHelpers';
 
 const DEPARTMENTS = [
   'Computer Science', 'Electrical and Electronics',
@@ -101,7 +102,7 @@ export default function ManageAdvisorsPage() {
       setIsModalOpen(false);
       fetchAdvisors();
     } catch (err) {
-      toast.error(formatBackendError(err));
+      toast.error(getFriendlyErrorMessage(err, 'Operation failed. Please try again.'));
     } finally {
       setSaving(false);
     }
@@ -114,7 +115,7 @@ export default function ManageAdvisorsPage() {
       toast.success('Advisor removed.');
       fetchAdvisors();
     } catch (err) {
-      toast.error(err?.response?.data?.detail || 'Deletion failed.');
+      toast.error(getFriendlyErrorMessage(err, 'Unable to remove advisor. Please try again.'));
     }
   };
 
@@ -160,7 +161,7 @@ export default function ManageAdvisorsPage() {
                     <td className="p-4 text-on-surface-variant text-sm">{adv.contact_no || '—'}</td>
                     <td className="p-4 text-on-surface-variant text-sm text-[12px]">
                       {adv.classes && adv.classes.length > 0
-                        ? adv.classes.map((c) => `Yr${c.year} ${c.degree_program} ${c.division}`).join(', ')
+                        ? adv.classes.map((c) => c.division ? `Yr${c.year} ${c.degree_program} ${c.division}` : `Yr${c.year} ${c.degree_program}`).join(', ')
                         : <span className="text-outline italic">None</span>}
                     </td>
                     <td className="p-4">

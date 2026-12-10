@@ -29,11 +29,12 @@ export default function ApplicationStatus() {
     );
   }
 
+  const allocation = Array.isArray(app.allocation) ? app.allocation[0] : app.allocation;
   const steps = [
     { name: 'Submitted', status: 'Approved' },
     { name: 'Advisor Review', status: app.status === 'Pending' ? 'Pending' : (app.status === 'Rejected' ? 'Rejected' : 'Approved') },
     { name: 'Merit List', status: ['Pending', 'Returned', 'Rejected'].includes(app.status) ? 'Pending' : 'Approved' },
-    { name: 'Allotment', status: app.allocation ? 'Approved' : 'Pending' }
+    { name: 'Allotment', status: allocation && allocation.status === 'Active' ? 'Approved' : 'Pending' }
   ];
 
   return (
@@ -167,7 +168,7 @@ export default function ApplicationStatus() {
           )}
 
           {/* Allocation result if allotted */}
-          {app.allocation && app.allocation.status === 'Active' && (
+          {allocation && allocation.status === 'Active' && (
             <div className="bg-primary text-white border border-primary-container rounded-md p-8 relative overflow-hidden shadow-ambient">
               <div className="absolute right-0 top-0 w-48 h-48 bg-white opacity-5 rounded-bl-full pointer-events-none"></div>
               <h3 className="text-secondary-container font-serif text-2xl mb-6 flex items-center gap-3 relative z-10">
@@ -177,11 +178,11 @@ export default function ApplicationStatus() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 relative z-10">
                 <div className="bg-white/10 backdrop-blur-sm p-5 rounded-sm border border-white/10">
                   <span className="text-secondary-container/80 block text-xs font-semibold mb-2 uppercase tracking-wider">Allotted Hostel</span>
-                  <span className="font-serif text-white text-xl">{app.allocation.hostel.hostel_name}</span>
+                  <span className="font-serif text-white text-xl">{allocation.hostel?.hostel_name || 'Assigned Hostel'}</span>
                 </div>
                 <div className="bg-white/10 backdrop-blur-sm p-5 rounded-sm border border-white/10">
                   <span className="text-secondary-container/80 block text-xs font-semibold mb-2 uppercase tracking-wider">Allotment Category</span>
-                  <span className="font-sans font-medium text-white text-lg">{app.allocation.category?.replace('_', ' ')}</span>
+                  <span className="font-sans font-medium text-white text-lg">{allocation.category?.replace('_', ' ')}</span>
                 </div>
               </div>
             </div>

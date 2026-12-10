@@ -5,6 +5,7 @@ import { Plus, Edit2, Trash2, Search, User, Mail, Phone, Building2 } from 'lucid
 import Modal from '../../components/Modal';
 import toast from 'react-hot-toast';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
+import { getFriendlyErrorMessage } from '../../utils/errorHelpers';
 
 export default function ManageWardensPage() {
   const qc = useQueryClient();
@@ -36,7 +37,7 @@ export default function ManageWardensPage() {
       toast.success('Warden created successfully');
       closeModal();
     },
-    onError: (err) => toast.error(formatBackendError(err))
+    onError: (err) => toast.error(getFriendlyErrorMessage(err, 'Unable to create warden account.'))
   });
 
   const updateMutation = useMutation({
@@ -46,7 +47,7 @@ export default function ManageWardensPage() {
       toast.success('Warden updated successfully');
       closeModal();
     },
-    onError: (err) => toast.error(formatBackendError(err))
+    onError: (err) => toast.error(getFriendlyErrorMessage(err, 'Unable to update warden details.'))
   });
 
   const deleteMutation = useMutation({
@@ -55,7 +56,7 @@ export default function ManageWardensPage() {
       qc.invalidateQueries(['wardens']);
       toast.success('Warden deleted');
     },
-    onError: (err) => toast.error(formatBackendError(err) || 'Failed to delete warden')
+    onError: (err) => toast.error(getFriendlyErrorMessage(err, 'Unable to delete warden.'))
   });
 
   const openCreate = () => {

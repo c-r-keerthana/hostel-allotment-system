@@ -36,7 +36,7 @@ export default function RegisterPage() {
         const response = await api.get('/student/classes');
         setClasses(response.data.data || []);
       } catch (err) {
-        toast.error('Failed to load official classes');
+        toast.error(getFriendlyErrorMessage(err, 'Unable to load available classes right now. Please try again shortly.'));
       } finally {
         setFetchingClasses(false);
       }
@@ -127,7 +127,7 @@ export default function RegisterPage() {
                      <option value="">{fetchingClasses ? 'Loading official data...' : 'Select your class'}</option>
                      {classes.map(c => (
                        <option key={c.class_id} value={c.class_id}>
-                         {c.degree_program} - {c.department} (Y{c.year}, {c.division})
+                         {c.degree_program} - {c.department} (Y{c.year}{c.division ? `, Batch ${c.division}` : ''})
                        </option>
                      ))}
                    </select>

@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { adminService } from '../../services/adminService';
 import Modal from '../../components/Modal';
 import api from '../../services/api';
+import { getFriendlyErrorMessage } from '../../utils/errorHelpers';
 
 const emptyForm = { hostel_name: '', hostel_type: 'MH', total_capacity: '', warden_id: '' };
 
@@ -42,7 +43,7 @@ export default function ManageHostelsPage() {
     try {
       setWardens(await adminService.getWardens() || []);
     } catch {
-      console.error('Failed to load wardens');
+      toast.error('Unable to load wardens list right now.');
     }
   };
 
@@ -68,10 +69,12 @@ export default function ManageHostelsPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
+    const totalCap = parseInt(form.total_capacity, 10);
     const payload = {
-      hostel_name: form.hostel_name,
+      hostel_name: form.hostel_name.trim(),
       hostel_type: form.hostel_type,
-      total_capacity: parseInt(form.total_capacity)
+      total_capacity: totalCap,
+      reserved_seats: Math.round((totalCap * resPercent) / 100),
     };
     try {
       let hostelId;
@@ -90,7 +93,7 @@ export default function ManageHostelsPage() {
       setIsModalOpen(false);
       fetchHostels();
     } catch (err) {
-      toast.error(err?.response?.data?.detail || 'Operation failed.');
+      toast.error(getFriendlyErrorMessage(err, 'Unable to save hostel details. Please try again.'));
     } finally {
       setSaving(false);
     }

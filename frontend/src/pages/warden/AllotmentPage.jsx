@@ -3,7 +3,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
+import { Link } from 'react-router-dom';
 import { Sparkles, CheckCircle2, Users, AlertTriangle } from 'lucide-react';
+import { getFriendlyErrorMessage } from '../../utils/errorHelpers';
 
 
 export default function AllotmentPage() {
@@ -55,8 +57,7 @@ export default function AllotmentPage() {
       queryClient.invalidateQueries({ queryKey: ['allotment-results'] });
     },
     onError: (err) => {
-      const detail = err?.response?.data?.detail;
-      toast.error(typeof detail === 'string' ? detail : 'Allotment failed. Please try again.');
+      toast.error(getFriendlyErrorMessage(err, 'Allotment could not be completed. Please try again.'));
     }
   });
 
@@ -195,9 +196,9 @@ export default function AllotmentPage() {
             </div>
 
             <div className="mt-6 pt-6 border-t border-surface-container">
-              <a href="/warden/results" className="inline-flex items-center gap-2 text-primary font-bold uppercase tracking-widest text-xs hover:underline">
+              <Link to="/warden/results" className="inline-flex items-center gap-2 text-primary font-bold uppercase tracking-widest text-xs hover:underline">
                 View Full Results →
-              </a>
+              </Link>
             </div>
           </div>
         </div>

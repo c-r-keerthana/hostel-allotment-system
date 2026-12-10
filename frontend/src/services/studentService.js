@@ -1,5 +1,4 @@
 import { supabase } from '../lib/supabaseClient';
-
 import api from './api';
 
 export const studentService = {
@@ -8,25 +7,21 @@ export const studentService = {
    */
   async getProfile() {
     try {
-      // First ensure auth user exists
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Not authenticated');
 
-      // Fetch from explicit backend API which fetches new columns reliably
       const response = await api.get('/student/profile');
       const data = response.data.data;
 
-      // Extract academics and class records correctly (Supabase often returns arrays for joins)
       const aca = Array.isArray(data.student_academics) ? data.student_academics[0] : data.student_academics;
       const cls = Array.isArray(data.class) ? data.class[0] : data.class;
 
-      // Map to flattened view format that components expect
       const firstName = data.first_name || user.user_metadata?.name?.split(' ')[0] || '';
       const middleName = data.middle_name || '';
       const lastName = data.last_name || user.user_metadata?.name?.split(' ').slice(1).join(' ') || '';
-      
-      const fullName = data.full_name || user.user_metadata?.name || 
-        [firstName, middleName, lastName].filter(Boolean).join(' ') || 
+
+      const fullName = data.full_name || user.user_metadata?.name ||
+        [firstName, middleName, lastName].filter(Boolean).join(' ') ||
         'Student';
 
       return {
@@ -47,18 +42,17 @@ export const studentService = {
         distance_from_college: aca?.distance_from_college,
         bpl_status: aca?.bpl_status || false,
         pwd_status: aca?.pwd_status || false,
-        sc_st_status: aca?.sc_st_status || false
+        sc_st_status: aca?.sc_st_status || false,
       };
     } catch (error) {
       if (error.response && error.response.status === 404) {
-        // Fallback for newly registered users whose student record is missing
         const { data: { user } } = await supabase.auth.getUser();
         const authName = user?.user_metadata?.name || 'Student';
-        return { 
-          email: user?.email, 
+        return {
+          email: user?.email,
           full_name: authName,
-          first_name: authName.split(' ')[0], 
-          last_name: authName.split(' ').slice(1).join(' ') 
+          first_name: authName.split(' ')[0],
+          last_name: authName.split(' ').slice(1).join(' '),
         };
       }
       throw error;
@@ -66,30 +60,19 @@ export const studentService = {
   },
 
   /**
-   * Updates student personal biographical information
+   * Updates student personal biographical information via FastAPI.
    */
-  async updatePersonalInfo(studentId, updateData) {
-    const { data, error } = await supabase
-      .from('student')
-      .update(updateData)
-      .eq('student_id', studentId)
-      .select();
-
-    if (error) throw error;
-    return data;
+  async updatePersonalInfo(_studentId, updateData) {
+    const response = await api.put('/student/profile', updateData);
+    return response.data;
   },
 
   /**
-   * Updates student academic and socioeconomic information
+   * Updates student academic information via FastAPI.
    */
-  async updateAcademics(studentId, academicData) {
-    const { data, error } = await supabase
-      .from('student_academics')
-      .upsert({ ...academicData, student_id: studentId })
-      .select();
-
-    if (error) throw error;
-    return data;
+  async updateAcademics(_studentId, academicData) {
+    const response = await api.put('/student/academics', academicData);
+    return response.data.data;
   },
 
   /**
@@ -98,5 +81,5 @@ export const studentService = {
   async getSystemConfig() {
     const response = await api.get('/student/config');
     return response.data.data;
-  }
+  },
 };

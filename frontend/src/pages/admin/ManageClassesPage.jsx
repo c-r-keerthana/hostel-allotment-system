@@ -3,6 +3,7 @@ import { BookOpen, Plus, Loader2, Pencil, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { adminService } from '../../services/adminService';
 import Modal from '../../components/Modal';
+import { getFriendlyErrorMessage } from '../../utils/errorHelpers';
 
 const DEPARTMENTS = [
   'Computer Science', 'Electrical and Electronics',
@@ -61,14 +62,25 @@ export default function ManageClassesPage() {
       degree_program: cls.degree_program,
       department: cls.department,
       year: cls.year,
-      division: cls.division,
+      division: cls.division || '',
       advisor_id: cls.advisor_id || cls.class_advisor?.advisor_id || '',
       academic_year: cls.academic_year
     });
     setIsModalOpen(true);
   };
 
-  const handleChange = (e) => setForm(f => ({ ...f, [e.target.name]: e.target.value }));
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    if (name === 'department') {
+      setForm(f => ({
+        ...f,
+        department: value,
+        division: value === 'Computer Science' ? (f.division || 'A') : ''
+      }));
+      return;
+    }
+    setForm(f => ({ ...f, [name]: value }));
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -77,6 +89,7 @@ export default function ManageClassesPage() {
       ...form,
       year: parseInt(form.year),
       advisor_id: parseInt(form.advisor_id),
+      division: form.department === 'Computer Science' ? form.division : null,
       academic_year: form.academic_year
     };
     try {
@@ -90,20 +103,21 @@ export default function ManageClassesPage() {
       setIsModalOpen(false);
       fetchAll();
     } catch (err) {
-      toast.error(err?.response?.data?.detail || 'Operation failed.');
+      toast.error(getFriendlyErrorMessage(err, 'Unable to save class details. Please try again.'));
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (cls) => {
-    if (!window.confirm(`Delete ${cls.degree_program} ${cls.department} Yr${cls.year} ${cls.division}? This cannot be undone.`)) return;
+    const batchLabel = cls.division ? ` Batch ${cls.division}` : '';
+    if (!window.confirm(`Delete ${cls.degree_program} ${cls.department} Yr${cls.year}${batchLabel}? This cannot be undone.`)) return;
     try {
       await adminService.deleteClass(cls.class_id);
       toast.success('Class deleted.');
       fetchAll();
     } catch (err) {
-      toast.error(err?.response?.data?.detail || 'Deletion failed. Class may have students assigned.');
+      toast.error(getFriendlyErrorMessage(err, 'Unable to delete class. It may still have students assigned.'));
     }
   };
 
@@ -148,7 +162,9 @@ export default function ManageClassesPage() {
                     <td className="p-4 font-medium text-on-surface">{cls.degree_program}</td>
                     <td className="p-4 text-on-surface-variant text-sm">{cls.department}</td>
                     <td className="p-4 text-on-surface-variant font-bold">Year {cls.year}</td>
-                    <td className="p-4 text-on-surface-variant">{cls.division}</td>
+                    <td className="p-4 text-on-surface-variant">
+                      {cls.division ? `Batch ${cls.division}` : <span className="text-on-surface-variant/50 italic">Single Batch</span>}
+                    </td>
                     <td className="p-4 text-on-surface-variant">
                       {cls.class_advisor ? (
                         <div className="flex flex-col">
@@ -198,11 +214,15 @@ export default function ManageClassesPage() {
             </select>
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-on-surface-variant mb-1">Division *</label>
-              <input name="division" value={form.division} onChange={handleChange} required maxLength={5}
-                placeholder="e.g. A, B" className={inputClass} />
-            </div>
+            {form.department === 'Computer Science' && (
+              <div>
+                <label className="block text-sm font-medium text-on-surface-variant mb-1">Batch / Division *</label>
+                <select name="division" value={form.division || 'A'} onChange={handleChange} required className={inputClass}>
+                  <option value="A">Batch A</option>
+                  <option value="B">Batch B</option>
+                </select>
+              </div>
+            )}
             <div>
               <label className="block text-sm font-medium text-on-surface-variant mb-1">Academic Year *</label>
               <input name="academic_year" value={form.academic_year} onChange={handleChange} required

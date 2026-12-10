@@ -3,7 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import DashboardLayout from './DashboardLayout';
 
 export default function ProtectedRoute({ allowedRoles }) {
-  const { user, userRole, loading } = useAuth();
+  const { user, userRole, loading, getRedirectPath } = useAuth();
 
   if (loading) {
     return (
@@ -15,7 +15,7 @@ export default function ProtectedRoute({ allowedRoles }) {
 
   if (!user) return <Navigate to="/login" replace />;
   if (allowedRoles && !allowedRoles.includes(userRole)) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to={getRedirectPath(userRole)} replace />;
   }
 
   return (

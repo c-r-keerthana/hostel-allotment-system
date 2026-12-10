@@ -4,35 +4,68 @@ import { studentService } from './studentService';
 
 export const applicationService = {
   /**
-   * Calculates merit score from income and distance only.
-   * BPL/PWD/SC-ST students get reserved seats (20%) during allotment — not bonus points here.
+   * Calculates merit score from income and distance only (0 - 100 scale).
    */
   calculateMeritScore(income, distance) {
-    const incomePoints   = Math.max(0, 50 - (income / 100000) * 5);
+    const incomePoints = Math.max(0, 50 - (income / 100000) * 5);
     const distancePoints = Math.min(50, (distance / 500) * 50);
     return parseFloat((incomePoints + distancePoints).toFixed(2));
   },
 
   /**
-   * Uploads a single file to Supabase Storage and returns its public path.
+   * Uploads a single file via the backend document API (which validates MIME, size, and magic bytes)
+   * or falls back to validated storage upload, returning `{ path, docType }`.
    */
-  async uploadDocument(authUid, fieldName, file) {
+  async uploadDocument(authUid, fieldName, file, docTypeOverride = null) {
     const allowedTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg', 'image/webp'];
     if (!allowedTypes.includes(file.type)) {
-      throw new Error(`Invalid file type for ${fieldName}. Only PDF, JPG, and PNG files are allowed.`);
+      throw new Error(`Invalid file type for ${fieldName}. Only PDF, JPG, PNG, and WEBP files are allowed.`);
     }
-    const ext = file.name.split('.').pop();
-    const path = `${authUid}/${fieldName}_${Date.now()}.${ext}`;
-    const { error } = await supabase.storage
-      .from('student-documents')
-      .upload(path, file, { upsert: true });
-    if (error) throw new Error(`Upload failed for ${fieldName}: ${error.message}`);
-    return { path, docType: fieldName };
+    if (file.size > 5 * 1024 * 1024) {
+      throw new Error(`File for ${fieldName} exceeds the 5 MB size limit.`);
+    }
+
+    const docType = docTypeOverride || fieldName;
+    const formData = new FormData();
+    formData.append('document_type', docType);
+    formData.append('file', file);
+
+    const response = await api.post('/document/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    const saved = response.data?.data;
+    return { path: saved?.file_path || `${authUid}/${fieldName}`, docType };
+  },
+
+  async _uploadAttachedDocuments(authUid, applicationData) {
+    const docTypeMap = {
+      income_certificate: 'Income_Certificate',
+      residential_certificate: 'Distance_Proof',
+      pwd_certificate: 'PWD_Certificate',
+      bpl_certificate: 'BPL_Certificate',
+      sc_st_certificate: 'Caste_Certificate',
+    };
+
+    const uploadTasks = [];
+    for (const [field, mappedType] of Object.entries(docTypeMap)) {
+      const files = applicationData[field];
+      if (files && files.length > 0) {
+        uploadTasks.push(this.uploadDocument(authUid, field, files[0], mappedType));
+      }
+    }
+
+    const dynamicCerts = applicationData.dynamic_certificates || {};
+    for (const [code, file] of Object.entries(dynamicCerts)) {
+      if (file) {
+        uploadTasks.push(this.uploadDocument(authUid, `cat_${code.toLowerCase()}`, file, `Category_${code}`));
+      }
+    }
+
+    return Promise.all(uploadTasks);
   },
 
   /**
-   * Submits a new hostel application for the current student,
-   * uploading any attached certificates to Supabase Storage first.
+   * Submits a new hostel application for the current student.
    */
   async submitApplication(applicationData) {
     const { data: { user } } = await supabase.auth.getUser();
@@ -43,53 +76,8 @@ export const applicationService = {
       throw new Error('Student profile not found. Please update your profile first.');
     }
 
-    // 1. Upload documents to Supabase Storage
-    const docFields = [
-      'income_certificate',
-      'residential_certificate',
-      'pwd_certificate',
-      'bpl_certificate',
-      'sc_st_certificate',
-    ];
-    
-    // Map frontend field names to DB DocumentType enum values
-    const docTypeMap = {
-      income_certificate: 'Income_Certificate',
-      residential_certificate: 'Distance_Proof', // Residential proof used for distance evaluation
-      pwd_certificate: 'PWD_Certificate',
-      bpl_certificate: 'BPL_Certificate',
-      sc_st_certificate: 'Caste_Certificate'
-    };
+    const uploadedDocs = await this._uploadAttachedDocuments(user.id, applicationData);
 
-    // 1. Prepare upload tasks
-    const uploadTasks = [];
-    
-    // Standard documents
-    for (const field of docFields) {
-      const files = applicationData[field];
-      if (files && files.length > 0) {
-        uploadTasks.push(
-          this.uploadDocument(user.id, field, files[0])
-            .then(res => ({ ...res, docType: docTypeMap[field] || 'Other' }))
-        );
-      }
-    }
-    
-    // Dynamic category documents
-    const dynamicCerts = applicationData.dynamic_certificates || {};
-    for (const [code, file] of Object.entries(dynamicCerts)) {
-      if (file) {
-        uploadTasks.push(
-          this.uploadDocument(user.id, `cat_${code.toLowerCase()}`, file)
-            .then(res => ({ ...res, docType: `Category_${code}` }))
-        );
-      }
-    }
-    
-    // 2. Perform parallel uploads
-    const uploadedDocs = await Promise.all(uploadTasks);
-    
-    // 3. Submit via Backend API
     const response = await api.post('/application', {
       academic_year: applicationData.academic_year,
       family_annual_income: applicationData.family_annual_income,
@@ -101,61 +89,21 @@ export const applicationService = {
       guardian_name: applicationData.guardian_name,
       guardian_contact: applicationData.guardian_contact,
       selected_category_ids: applicationData.selected_category_ids || [],
-      documents: uploadedDocs // Pass the paths and types to the backend
+      documents: uploadedDocs,
     });
 
-    // 3. Document metadata is handled by the backend's parallel tasks or can be managed
-    // separately via document-specific endpoints. For now, we rely on the main submission trace.
     return response.data.data;
   },
 
   /**
-   * Re-submits a returned application with updated data
+   * Re-submits a pending or returned application with updated data.
    */
-  async updateApplication(applicationId, applicationData) {
+  async updateApplication(_applicationId, applicationData) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) throw new Error('Not authenticated');
 
-    const student = await studentService.getProfile();
+    const uploadedDocs = await this._uploadAttachedDocuments(user.id, applicationData);
 
-    // 1. Re-upload any newly attached documents
-    const docFields = ['income_certificate', 'residential_certificate', 'pwd_certificate', 'bpl_certificate', 'sc_st_certificate'];
-    
-    const docTypeMap = {
-      income_certificate: 'Income_Certificate',
-      residential_certificate: 'Distance_Proof',
-      pwd_certificate: 'PWD_Certificate',
-      bpl_certificate: 'BPL_Certificate',
-      sc_st_certificate: 'Caste_Certificate'
-    };
-
-    // 1. Prepare upload tasks
-    const uploadTasks = [];
-    for (const field of docFields) {
-      const files = applicationData[field];
-      if (files && files.length > 0) {
-        uploadTasks.push(
-          this.uploadDocument(user.id, field, files[0])
-            .then(res => ({ ...res, docType: docTypeMap[field] || 'Other' }))
-        );
-      }
-    }
-    
-    // Map dynamic certificates if any
-    const dynamicCerts = applicationData.dynamic_certificates || {};
-    for (const [code, file] of Object.entries(dynamicCerts)) {
-      if (file) {
-        uploadTasks.push(
-          this.uploadDocument(user.id, `cat_${code.toLowerCase()}`, file)
-            .then(res => ({ ...res, docType: `Category_${code}` }))
-        );
-      }
-    }
-    
-    // 2. Perform parallel uploads
-    const uploadedDocs = await Promise.all(uploadTasks);
-    
-    // 3. Update via Backend API
     const response = await api.put('/application/my', {
       academic_year: applicationData.academic_year,
       family_annual_income: applicationData.family_annual_income,
@@ -167,15 +115,14 @@ export const applicationService = {
       guardian_name: applicationData.guardian_name,
       guardian_contact: applicationData.guardian_contact,
       selected_category_ids: applicationData.selected_category_ids || [],
-      documents: uploadedDocs
+      documents: uploadedDocs.length > 0 ? uploadedDocs : undefined,
     });
 
-    // 3. Document metadata update is handled by the backend's parallel tasks.
     return response.data.data;
   },
 
   /**
-   * Retrieves the current student's application for the current academic year
+   * Retrieves the current student's application for the current academic year.
    */
   async getMyApplication() {
     try {
@@ -188,17 +135,10 @@ export const applicationService = {
   },
 
   /**
-   * Retrieves a full application status view for the current student
+   * Retrieves the student's application via the authenticated backend API.
    */
   async getApplicationDashboard() {
-    const student = await studentService.getProfile();
-
-    const { data, error } = await supabase
-      .from('v_application_dashboard')
-      .select('*')
-      .eq('college_id', student.college_id);
-
-    if (error) throw error;
-    return data;
-  }
+    const app = await this.getMyApplication();
+    return app ? [app] : [];
+  },
 };

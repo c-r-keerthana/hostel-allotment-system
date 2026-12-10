@@ -7,6 +7,7 @@ import StatusBadge from '../../components/shared/StatusBadge';
 import toast from 'react-hot-toast';
 import LoadingSpinner from '../../components/shared/LoadingSpinner';
 import { User, MapPin, IndianRupee, HandHeart, Check, X, RotateCcw, FileText, ExternalLink } from 'lucide-react';
+import { getFriendlyErrorMessage } from '../../utils/errorHelpers';
 
 export default function ApplicationDetailPage() {
   const { id } = useParams();
@@ -35,7 +36,9 @@ export default function ApplicationDetailPage() {
       qc.invalidateQueries(['advisor-applications']);
       navigate('/advisor/applications');
     },
-    onError: (err) => toast.error('Action failed')
+    onError: (err) => {
+      toast.error(getFriendlyErrorMessage(err, 'Unable to update application status. Please try again.'));
+    }
   });
 
   const approveMutation = useMutation(mutationOptions('approve'));
@@ -85,7 +88,11 @@ export default function ApplicationDetailPage() {
           </div>
           <div className="text-left sm:text-right">
              <p className="text-[10px] uppercase tracking-widest text-on-surface-variant font-bold mb-1">Date of Submission</p>
-             <p className="font-mono text-primary text-base">{new Date(app.application_date).toLocaleDateString()}</p>
+             <p className="font-mono text-primary text-base">
+               {(app.submitted_at || app.application_date)
+                 ? new Date(app.submitted_at || app.application_date).toLocaleDateString()
+                 : 'N/A'}
+             </p>
           </div>
         </div>
 

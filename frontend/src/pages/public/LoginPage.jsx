@@ -18,7 +18,7 @@ export default function LoginPage() {
 
     try {
       const data = await signInAs(email, password);
-      const role = data.user.user_metadata?.role || 'student';
+      const role = data.verifiedRole || 'student';
       toast.success('Login successful!');
       navigate(getRedirectPath(role));
     } catch (err) {
